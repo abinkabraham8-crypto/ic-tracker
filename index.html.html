@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IC Agreement Tracker – Harman</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+:root{
+  --bg:#f4f5f7;--white:#fff;--border:#dde1e9;--border-light:#edf0f4;
+  --accent:#1a56db;--accent-l:#eaf0ff;
+  --green:#057a55;--green-l:#e3f5ef;
+  --orange:#92400e;--orange-l:#fef3c7;
+  --red:#c81e1e;--red-l:#fde8e8;
+  --purple:#6d28d9;--purple-l:#ede9fe;
+  --teal:#0e7490;--teal-l:#cffafe;
+  --text:#111928;--text-mid:#374151;--text-muted:#6b7280;
+  --sub-bg:#f9fafb;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.07);
+  --shadow:0 4px 18px rgba(0,0,0,.09);
+  --shadow-lg:0 20px 50px rgba(0,0,0,.16);
+  --r:8px;--hh:60px;--th:44px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);font-size:13px;min-height:100vh}
+
+/* LOADING OVERLAY */
+.sp-loading{position:fixed;inset:0;background:rgba(255,255,255,.95);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.sp-loading.hidden{display:none}
+.sp-spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp-loading-msg{font-size:13px;color:var(--text-muted);font-weight:500}
+.sp-error-box{background:#fff;border:1px solid var(--red);border-radius:10px;padding:24px 32px;max-width:480px;text-align:center}
+.sp-error-box h3{color:var(--red);font-size:15px;margin-bottom:8px}
+.sp-error-box p{font-size:12.5px;color:var(--text-muted);line-height:1.6}
+
+/* SYNC STATUS */
+.sync-bar{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-muted)}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0;transition:background .3s}
+.sync-dot.syncing{background:#f59e0b;animation:pulse .6s infinite alternate}
+.sync-dot.error{background:var(--red)}
+@keyframes pulse{to{opacity:.4}}
+
+/* HEADER */
+.app-header{height:var(--hh);background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:300;box-shadow:var(--shadow-sm)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{width:34px;height:34px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px;color:#fff}
+.brand-name{font-size:15px;font-weight:600;letter-spacing:-.3px}
+.brand-sub{font-size:11px;color:var(--text-muted)}
+.hdr-right{display:flex;align-items:center;gap:8px}
+
+/* TABS */
+.tabs{height:var(--th);background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:flex-end;padding:0 24px;position:sticky;top:var(--hh);z-index:290}
+.tab{padding:9px 18px;font-size:13px;font-weight:500;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.tab:hover{color:var(--accent)}.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.page{display:none}.page.active{display:block}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--r);font-family:'IBM Plex Sans',sans-serif;font-size:12.5px;font-weight:500;cursor:pointer;border:none;transition:all .15s;white-space:nowrap;line-height:1}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#1648c4;box-shadow:0 3px 10px rgba(26,86,219,.25)}
+.btn-secondary{background:var(--white);color:var(--text-mid);border:1px solid var(--border)}.btn-secondary:hover{background:var(--bg)}
+.btn-success{background:#0e9f6e;color:#fff}.btn-success:hover{background:#0c8a5e}
+.btn-warn{background:#d97706;color:#fff}.btn-warn:hover{background:#b45309}
+.btn-dghost{background:transparent;color:var(--red);border:1px solid rgba(200,30,30,.22);font-size:11.5px;padding:4px 9px;border-radius:5px;cursor:pointer;transition:all .13s;font-family:'IBM Plex Sans',sans-serif}
+.btn-dghost:hover{background:var(--red-l)}
+.btn-sm{padding:4px 9px;font-size:11.5px}.btn-xs{padding:3px 7px;font-size:10.5px}
+
+/* TRACKER PAGE */
+#page-tracker{padding:18px 24px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px;flex-wrap:wrap}
+.toolbar-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search-box{display:flex;align-items:center;gap:7px;background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:6px 11px}
+.search-box input{border:none;outline:none;background:transparent;font-family:inherit;font-size:13px;color:var(--text);width:200px}
+.search-box input::placeholder{color:var(--text-muted)}
+
+/* STATS */
+.stats-bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.stat{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:10px 16px;flex:1;min-width:110px;box-shadow:var(--shadow-sm);cursor:pointer;transition:all .15s;position:relative}
+.stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.stat.stat-clickable::after{content:'↗';position:absolute;top:8px;right:10px;font-size:10px;color:var(--text-muted);opacity:.5}
+.stat-label{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-muted)}
+.stat-value{font-size:22px;font-weight:600;font-family:'IBM Plex Mono',monospace;margin-top:2px}
+.sv-blue{color:var(--accent)}.sv-green{color:#057a55}.sv-orange{color:#d97706}.sv-red{color:var(--red)}.sv-purple{color:var(--purple)}.sv-teal{color:var(--teal)}
+
+.view-toggle{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.view-toggle label{font-size:12.5px;color:var(--text-mid);cursor:pointer;display:flex;align-items:center;gap:5px}
+.view-toggle input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+
+/* TABLE */
+.tbl-wrap{background:var(--white);border:1px solid var(--border);border-radius:10px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.scroll-hint{display:flex;align-items:center;justify-content:space-between;padding:5px 14px;background:#eef2fb;border-bottom:1px solid #c7d4f5;font-size:11px;color:var(--accent);font-weight:500}
+.scroll-btns{display:flex;gap:5px}
+.scroll-btns button{background:var(--accent);color:#fff;border:none;border-radius:4px;width:24px;height:21px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center}
+.scroll-btns button:hover{background:#1648c4}
+.tbl-outer{overflow-x:auto;overflow-y:auto;max-height:calc(100vh - 320px)}
+.tbl-outer::-webkit-scrollbar{height:7px;width:5px}
+.tbl-outer::-webkit-scrollbar-track{background:#edf0f4}
+.tbl-outer::-webkit-scrollbar-thumb{background:#bcc4d4;border-radius:4px}
+
+table{width:max-content;min-width:100%;border-collapse:collapse}
+thead th{background:#f8f9fb;padding:7px 9px;text-align:left;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--text-mid);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:20}
+thead tr.filter-row th{background:#eef1f7;padding:3px 6px;top:32px;z-index:19}
+thead tr.filter-row th input,thead tr.filter-row th select{width:100%;background:var(--white);border:1px solid var(--border);border-radius:4px;padding:3px 5px;font-family:'IBM Plex Sans',sans-serif;font-size:11px;color:var(--text);outline:none}
+thead tr.filter-row th input:focus,thead tr.filter-row th select:focus{border-color:var(--accent)}
+.filter-active{border-color:var(--accent)!important;background:var(--accent-l)!important}
+
+.fr{position:sticky;z-index:10;background:#f8f9fb}
+.fr.bd{background:var(--white)}
+.fr1{left:0;min-width:36px;width:36px}
+.fr2{left:36px;min-width:130px;width:130px}
+.fr2::after{content:'';position:absolute;top:0;right:-7px;bottom:0;width:7px;background:linear-gradient(to right,rgba(0,0,0,.05),transparent);pointer-events:none}
+thead th.fr{z-index:25}thead tr.filter-row th.fr{z-index:24}
+
+tbody tr{border-bottom:1px solid #f0f2f6;transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tr.main-row:hover td.fr.bd{background:#f5f8ff}
+tr.main-row:hover td:not(.fr){background:#f8faff}
+tr.sub-row{background:var(--sub-bg)}
+tr.sub-row:hover td{background:#f2f4f8!important}
+tr.sub-row td:nth-child(2){border-left:3px solid var(--accent)}
+tr.main-row.saved-mode td.fr.bd{background:#fffef5}
+tr.row-expired td{background:#fff8f8!important}
+tr.row-expiring-soon td{background:#fffbeb!important}
+tr.hidden-by-filter{display:none!important}
+
+td{padding:6px 9px;vertical-align:middle}
+.w100{min-width:100px}.w120{min-width:120px}.w130{min-width:130px}
+.w150{min-width:150px}.w180{min-width:180px}.w200{min-width:200px}.w220{min-width:220px}
+.cnum{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--accent);background:var(--accent-l);padding:2px 7px;border-radius:4px;white-space:nowrap;display:inline-block}
+.ro-val{font-size:12.5px;color:var(--text-mid);padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;display:block}
+.ro-val.muted{color:var(--text-muted);font-style:italic}
+.ro-tag{display:inline-block;background:var(--accent-l);color:var(--accent);border-radius:4px;padding:1px 6px;font-size:11px;margin:1px 2px;font-weight:500}
+.ro-tag-country{background:#f0fdf4;color:#166534}
+.edited-by-badge{display:inline-flex;align-items:center;gap:4px;background:#fef9c3;color:#713f12;border-radius:4px;padding:2px 7px;font-size:10.5px;font-weight:500}
+.indefinite-badge{display:inline-block;background:#f0fdf4;color:#166534;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;border:1px solid #bbf7d0}
+.expired-badge{display:inline-block;background:var(--red-l);color:var(--red);border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600}
+.expiring-badge{display:inline-block;background:#fef3c7;color:#b45309;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600}
+.active-badge{display:inline-block;background:var(--green-l);color:var(--green);border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600}
+
+.tbl-footer{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;background:#f8f9fb;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-muted)}
+.empty-state{padding:50px;text-align:center}
+.empty-icon{font-size:38px;margin-bottom:8px}
+.empty-state h3{font-size:14px;color:var(--text-mid);margin-bottom:4px}
+.empty-state p{font-size:12px;color:var(--text-muted)}
+
+/* AGREEMENT FORM */
+.ag-modal-backdrop{display:none;position:fixed;inset:0;background:rgba(17,25,40,.5);backdrop-filter:blur(4px);z-index:600;align-items:flex-start;justify-content:center;overflow-y:auto;padding:30px 16px}
+.ag-modal-backdrop.open{display:flex}
+.ag-modal{background:var(--white);border-radius:14px;width:860px;max-width:98vw;box-shadow:var(--shadow-lg);margin:auto}
+.ag-modal-header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px 14px;border-bottom:1px solid var(--border)}
+.ag-modal-title{font-size:16px;font-weight:600}
+.ag-modal-close{background:none;border:none;cursor:pointer;font-size:20px;color:var(--text-muted);padding:4px 8px;border-radius:5px;line-height:1}
+.ag-modal-close:hover{background:var(--bg)}
+.ag-modal-body{padding:20px 24px;max-height:78vh;overflow-y:auto}
+.ag-modal-body::-webkit-scrollbar{width:5px}
+.ag-modal-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.ag-modal-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+
+.form-section{margin-bottom:20px}
+.form-section-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--accent);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.form-section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.form-full{grid-column:1/-1}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-label{font-size:11.5px;font-weight:500;color:var(--text-mid)}
+.form-input,.form-select{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;color:var(--text);outline:none;transition:all .13s;background:var(--white)}
+.form-input:focus,.form-select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(26,86,219,.09)}
+.form-input[type="date"]{color-scheme:light}
+.form-input.readonly-field{background:#f8f9fb;color:var(--text-muted)}
+.indefinite-row{display:flex;align-items:center;gap:8px;margin-top:5px}
+.indefinite-row input[type=checkbox]{width:14px;height:14px;accent-color:var(--accent);cursor:pointer}
+.indefinite-row label{font-size:12px;color:var(--text-muted);cursor:pointer}
+
+.sl-table{width:100%;border-collapse:collapse;margin-top:6px}
+.sl-table th{background:#f8f9fb;padding:6px 8px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-mid);border:1px solid var(--border);white-space:nowrap}
+.sl-table td{padding:5px 6px;border:1px solid var(--border-light)}
+.sl-table td input,.sl-table td select{width:100%;border:1px solid transparent;border-radius:4px;padding:5px 6px;font-family:'IBM Plex Sans',sans-serif;font-size:12px;outline:none;background:transparent;transition:all .12s}
+.sl-table td input:focus,.sl-table td select:focus{border-color:var(--accent);background:#fafbff}
+.sl-add-row{margin-top:8px}
+
+.form-tag-field{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:38px;border:1px solid var(--border);border-radius:6px;padding:5px 8px;background:var(--white);transition:all .13s}
+.form-tag-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px rgba(26,86,219,.09)}
+.form-tag{display:inline-flex;align-items:center;gap:3px;background:var(--accent-l);color:var(--accent);border-radius:4px;padding:2px 7px;font-size:11.5px;font-weight:500}
+.form-tag.country{background:#f0fdf4;color:#166534}
+.form-tag-x{background:none;border:none;cursor:pointer;color:inherit;opacity:.65;font-size:13px;line-height:1;padding:0 1px}
+.form-tag-x:hover{opacity:1}
+.form-tag-add{background:none;border:1px dashed var(--border);border-radius:4px;font-size:11px;color:var(--text-muted);padding:2px 8px;cursor:pointer;transition:all .12s;font-family:'IBM Plex Sans',sans-serif}
+.form-tag-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-l)}
+
+/* POPOVER */
+.pop-overlay{position:fixed;inset:0;z-index:700}
+.popover{position:fixed;z-index:701;background:var(--white);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:10px;min-width:255px;max-width:320px}
+.pop-search{width:100%;border:1px solid var(--border);border-radius:5px;padding:6px 10px;font-family:'IBM Plex Sans',sans-serif;font-size:12.5px;outline:none;margin-bottom:7px}
+.pop-search:focus{border-color:var(--accent)}
+.pop-list{max-height:200px;overflow-y:auto}
+.pop-list::-webkit-scrollbar{width:4px}
+.pop-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.pop-item{padding:6px 8px;border-radius:5px;cursor:pointer;font-size:12.5px;transition:background .1s;display:flex;align-items:center;gap:7px}
+.pop-item:hover{background:var(--accent-l);color:var(--accent)}
+.pop-item.sel{background:var(--accent-l);color:var(--accent);font-weight:500}
+.pop-check{width:14px;height:14px;border:1.5px solid currentColor;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:9px}
+
+/* MASTER PAGE */
+#page-master{padding:22px 24px}
+.master-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.mcard{background:var(--white);border:1px solid var(--border);border-radius:10px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.mcard-hdr{display:flex;align-items:center;justify-content:space-between;padding:11px 15px;background:linear-gradient(to right,#f8f9fb,#f0f4ff);border-bottom:1px solid var(--border)}
+.mcard-title{font-size:12.5px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:7px}
+.mcard-badge{font-size:9.5px;background:var(--accent-l);color:var(--accent);padding:2px 7px;border-radius:10px;font-weight:600}
+.mcard-list{list-style:none;padding:6px 0;max-height:220px;overflow-y:auto}
+.mcard-list li{display:flex;align-items:center;justify-content:space-between;padding:5px 15px;font-size:12.5px;transition:background .1s}
+.mcard-list li:hover{background:var(--bg)}
+.mcard-list li span{flex:1;color:var(--text-mid)}
+.del-btn{background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:13px;padding:1px 5px;border-radius:3px;transition:all .1s}
+.del-btn:hover{background:var(--red-l);color:var(--red)}
+.mcard-add{display:flex;gap:8px;padding:9px 11px;border-top:1px solid var(--border-light)}
+.mcard-add input{flex:1;border:1px solid var(--border);border-radius:5px;padding:5px 9px;font-family:'IBM Plex Sans',sans-serif;font-size:12.5px;outline:none}
+.mcard-add input:focus{border-color:var(--accent)}
+
+.master-lock{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center}
+.lock-icon{font-size:48px;margin-bottom:16px}
+.lock-box{background:var(--white);border:1px solid var(--border);border-radius:12px;padding:32px;max-width:380px;width:100%;box-shadow:var(--shadow)}
+.lock-box h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.lock-box p{font-size:12.5px;color:var(--text-muted);margin-bottom:20px}
+.lock-input{width:100%;border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;outline:none;margin-bottom:12px}
+.lock-input:focus{border-color:var(--accent)}
+.lock-error{font-size:12px;color:var(--red);margin-top:-8px;margin-bottom:10px;display:none}
+
+/* MODALS */
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(17,25,40,.45);backdrop-filter:blur(3px);z-index:500;align-items:center;justify-content:center}
+.modal-backdrop.open{display:flex}
+.modal{background:var(--white);border-radius:12px;padding:28px;width:480px;max-width:94vw;box-shadow:var(--shadow-lg)}
+.modal h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.modal p{font-size:12.5px;color:var(--text-muted);margin-bottom:16px;line-height:1.6}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.modal input{width:100%;border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;outline:none;margin-bottom:4px}
+.modal input:focus{border-color:var(--accent)}
+.modal-err{font-size:12px;color:var(--red);margin-bottom:10px;display:none}
+.upload-zone{border:2px dashed var(--border);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:all .18s;margin-bottom:4px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-l)}
+.upload-zone p{font-size:13px;color:var(--text-muted)}
+.upload-zone p span{color:var(--accent);font-weight:500}
+.upload-zone .uz-icon{font-size:28px;margin-bottom:7px}
+.upload-note{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:10px 14px;font-size:12px;color:#78350f;margin-top:10px;line-height:1.6}
+
+/* TOAST */
+.toast{position:fixed;bottom:18px;right:18px;z-index:999;background:var(--text);color:#fff;padding:9px 16px;border-radius:7px;font-size:12.5px;transform:translateY(55px);opacity:0;transition:all .22s ease;box-shadow:var(--shadow);max-width:340px;pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.ok{background:#057a55}.toast.err{background:var(--red)}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="sp-loading" id="sp-loading">
+  <div class="sp-spinner"></div>
+  <div class="sp-loading-msg" id="sp-loading-msg">Connecting to SharePoint…</div>
+</div>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-icon">📋</div>
+    <div>
+      <div class="brand-name">IC Agreement Tracker</div>
+      <div class="brand-sub">Harman Group · Intercompany Management</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="sync-bar">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-msg">Connected</span>
+    </div>
+    <span style="font-size:11.5px;color:var(--text-muted);margin-left:4px" id="current-user"></span>
+    <button class="btn btn-secondary" onclick="openUploadModal()">⬆ Bulk Upload</button>
+    <button class="btn btn-secondary" onclick="exportAll()">⬇ Export XLSX</button>
+    <button class="btn btn-primary" onclick="openAgForm(null)">＋ Add Agreement</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<nav class="tabs">
+  <div class="tab active" onclick="switchTab('tracker')">📄 Tracker</div>
+  <div class="tab" onclick="switchTab('master')">⚙️ Master Data</div>
+</nav>
+
+<!-- TRACKER -->
+<div id="page-tracker" class="page active">
+  <div style="padding:18px 24px">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="search-box">
+          <span style="color:var(--text-muted)">🔍</span>
+          <input type="text" id="global-search" placeholder="Global search…" oninput="applyFilters()">
+        </div>
+        <button class="btn btn-secondary btn-sm" id="clear-filters-btn" onclick="clearAllFilters()" style="display:none">✕ Clear Filters</button>
+        <button class="btn btn-secondary btn-sm" onclick="loadFromSharePoint()">🔄 Refresh</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-secondary" onclick="openUploadModal()">⬆ Bulk Upload</button>
+        <button class="btn btn-secondary" onclick="exportAll()">⬇ Export XLSX</button>
+        <button class="btn btn-primary" onclick="openAgForm(null)">＋ Add Agreement</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat stat-clickable" onclick="openDrill('all')"><div class="stat-label">Total</div><div class="stat-value sv-blue" id="s-total">0</div></div>
+      <div class="stat stat-clickable" onclick="openDrill('active')"><div class="stat-label">Active</div><div class="stat-value sv-green" id="s-active">0</div></div>
+      <div class="stat stat-clickable" onclick="openDrill('nonactive')"><div class="stat-label">Non-Active (Expired)</div><div class="stat-value sv-red" id="s-nonactive">0</div></div>
+      <div class="stat stat-clickable" onclick="openDrill('expiring')"><div class="stat-label">Expiring (3 months)</div><div class="stat-value sv-orange" id="s-expiring">0</div></div>
+      <div class="stat stat-clickable" onclick="openDrill('pending')"><div class="stat-label">Pending Execution</div><div class="stat-value sv-purple" id="s-pend">0</div></div>
+      <div class="stat stat-clickable" onclick="openDrill('drafting')"><div class="stat-label">Drafting</div><div class="stat-value sv-teal" id="s-draft">0</div></div>
+    </div>
+
+    <div class="view-toggle">
+      <label><input type="checkbox" id="show-all-toggle" onchange="applyFilters()"> Show all agreements (including expired / non-active)</label>
+      <span id="active-only-note" style="font-size:11.5px;color:var(--text-muted);margin-left:6px">— Showing active agreements only by default</span>
+    </div>
+
+    <div class="tbl-wrap">
+      <div class="scroll-hint">
+        <span>← Scroll horizontally to view all columns. Headers stay fixed while scrolling. →</span>
+        <div class="scroll-btns"><button onclick="scrollTbl(-300)">◀</button><button onclick="scrollTbl(300)">▶</button></div>
+      </div>
+      <div class="tbl-outer" id="tbl-scroll">
+        <table id="main-table">
+          <thead>
+            <tr>
+              <th class="fr fr1" style="text-align:center">#</th>
+              <th class="fr fr2">Contract No.</th>
+              <th class="w120">Status</th>
+              <th class="w180">Activity Status</th>
+              <th class="w130">Sign/Exec Date</th>
+              <th class="w100">Version</th>
+              <th class="w220">Prior Contract Ref.</th>
+              <th class="w220">First Party – Seller</th>
+              <th class="w180">Country – 1st</th>
+              <th class="w220">Second Party – Buyer</th>
+              <th class="w180">Country – 2nd</th>
+              <th class="w130">Division</th>
+              <th class="w150">Category</th>
+              <th class="w200">Subcategory</th>
+              <th class="w200">TP Method</th>
+              <th class="w100">TP Markup %</th>
+              <th class="w130">Start Date</th>
+              <th class="w150">End Date</th>
+              <th class="w200">Contract Folder</th>
+              <th class="w150">Contact Person</th>
+              <th class="w180">Last Edited By</th>
+              <th style="min-width:110px">Actions</th>
+            </tr>
+            <tr class="filter-row" id="filter-row">
+              <th class="fr fr1"></th>
+              <th class="fr fr2"><input type="text" placeholder="Filter…" data-col="contractNum" oninput="applyFilters()"></th>
+              <th><select data-col="status" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><select data-col="activityStatus" onchange="applyFilters()"><option value="">All</option><option>Active</option><option>Expiring Soon</option><option>Expired</option><option>Indefinite</option><option>N/A</option></select></th>
+              <th><input type="text" placeholder="Date…" data-col="execDate" oninput="applyFilters()"></th>
+              <th><select data-col="version" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><input type="text" placeholder="Filter…" data-col="priorContractRef" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Filter…" data-col="firstParties" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Filter…" data-col="countriesFirst" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Filter…" data-col="secondParties" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Filter…" data-col="countriesSecond" oninput="applyFilters()"></th>
+              <th><select data-col="division" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><select data-col="category" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><select data-col="subcategory" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><select data-col="tpMethod" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><input type="text" placeholder="%" data-col="tpMarkup" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Date…" data-col="startDate" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Date…" data-col="endDate" oninput="applyFilters()"></th>
+              <th><input type="text" placeholder="Filter…" data-col="contractFolder" oninput="applyFilters()"></th>
+              <th><select data-col="contactPerson" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th><select data-col="lastEditedBy" onchange="applyFilters()"><option value="">All</option></select></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body">
+            <tr id="empty-row"><td colspan="22"><div class="empty-state"><div class="empty-icon">📂</div><h3>No agreements yet</h3><p>Click "+ Add Agreement" to get started.</p></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl-footer">
+        <span id="row-count">0 agreements</span>
+        <span style="font-size:11px;color:var(--text-muted)">🔴 Expired &nbsp; 🟡 Expiring soon (≤ 3 months)</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MASTER DATA -->
+<div id="page-master" class="page">
+  <div id="master-lock-view">
+    <div class="master-lock">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-box">
+        <h3>Master Data is Protected</h3>
+        <p>Enter the administrator password to view and edit master data.</p>
+        <input class="lock-input" type="password" id="master-pw-input" placeholder="Enter password…" onkeydown="if(event.key==='Enter')checkMasterPw()">
+        <div class="lock-error" id="master-pw-err">Incorrect password. Please try again.</div>
+        <button class="btn btn-primary" style="width:100%" onclick="checkMasterPw()">Unlock Master Data</button>
+      </div>
+    </div>
+  </div>
+  <div id="master-content-view" style="display:none;padding:22px 24px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+      <div><h2 style="font-size:16px;font-weight:600">Master Data</h2>
+      <p style="font-size:12.5px;color:var(--text-muted);margin-top:3px">Changes are saved to SharePoint and visible to all users immediately.</p></div>
+      <button class="btn btn-secondary" onclick="lockMaster()">🔒 Lock</button>
+    </div>
+    <div class="master-grid" id="master-grid"></div>
+  </div>
+</div>
+
+<!-- AGREEMENT FORM -->
+<div class="ag-modal-backdrop" id="ag-modal">
+  <div class="ag-modal">
+    <div class="ag-modal-header">
+      <div class="ag-modal-title" id="ag-modal-title">New Agreement</div>
+      <button class="ag-modal-close" onclick="closeAgForm()">✕</button>
+    </div>
+    <div class="ag-modal-body">
+      <div class="form-section">
+        <div class="form-section-title">📋 Agreement Details</div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Contract No. (auto-generated)</label><input class="form-input readonly-field" id="f-contractNum" type="text" readonly></div>
+          <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="f-status"></select></div>
+          <div class="form-group"><label class="form-label">Sign / Exec Date</label><input class="form-input" id="f-execDate" type="date"></div>
+          <div class="form-group"><label class="form-label">Version</label><select class="form-select" id="f-version" onchange="togglePriorRef()"></select></div>
+          <div class="form-group form-full" id="prior-ref-group" style="display:none">
+            <label class="form-label">Prior / Related Contract Number(s)</label>
+            <input class="form-input" id="f-priorRef" type="text" placeholder="e.g. IC-2022-0001; IC-2023-0005">
+            <span style="font-size:11px;color:var(--text-muted);margin-top:3px">Separate multiple numbers with semicolons</span>
+          </div>
+          <div class="form-group"><label class="form-label">Start Date</label><input class="form-input" id="f-startDate" type="date"></div>
+          <div class="form-group"><label class="form-label">End Date</label>
+            <input class="form-input" id="f-endDate" type="date">
+            <div class="indefinite-row"><input type="checkbox" id="f-indefinite" onchange="toggleFormIndefDate(this)"><label for="f-indefinite">Mark as Indefinite (no end date)</label></div>
+          </div>
+          <div class="form-group"><label class="form-label">Contact Person</label><select class="form-select" id="f-contact"></select></div>
+          <div class="form-group"><label class="form-label">Contract Folder / Path</label><input class="form-input" id="f-folder" type="text" placeholder="C:\Users\…"></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">🏢 Parties</div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">First Party – Seller</label><div class="form-tag-field" id="f-firstParties-field"><button class="form-tag-add" onclick="openFormPop('firstParties',false)">＋ Add Party</button></div></div>
+          <div class="form-group"><label class="form-label">Country – 1st Party</label><div class="form-tag-field" id="f-countriesFirst-field"><button class="form-tag-add" onclick="openFormPop('countriesFirst',true)">＋ Add Country</button></div></div>
+          <div class="form-group"><label class="form-label">Second Party – Buyer</label><div class="form-tag-field" id="f-secondParties-field"><button class="form-tag-add" onclick="openFormPop('secondParties',false)">＋ Add Party</button></div></div>
+          <div class="form-group"><label class="form-label">Country – 2nd Party</label><div class="form-tag-field" id="f-countriesSecond-field"><button class="form-tag-add" onclick="openFormPop('countriesSecond',true)">＋ Add Country</button></div></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-title">⚙️ Service Lines</div>
+        <table class="sl-table">
+          <thead><tr><th style="width:55px">Line</th><th style="min-width:110px">Division</th><th style="min-width:120px">Category</th><th style="min-width:160px">Subcategory</th><th style="min-width:170px">TP Method</th><th style="min-width:80px">TP Markup %</th><th style="width:40px"></th></tr></thead>
+          <tbody id="f-sl-body"></tbody>
+        </table>
+        <div class="sl-add-row"><button class="btn btn-secondary btn-sm" onclick="addFormSL()">＋ Add Service Line</button></div>
+      </div>
+    </div>
+    <div class="ag-modal-footer">
+      <button class="btn btn-secondary" onclick="closeAgForm()">Cancel</button>
+      <button class="btn btn-primary" id="save-ag-btn" onclick="saveAgForm()">💾 Save Agreement</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT PASSWORD MODAL -->
+<div class="modal-backdrop" id="pw-modal">
+  <div class="modal">
+    <h3>🔐 Edit Agreement</h3>
+    <p>Enter your name (Contact Person) to unlock editing.</p>
+    <input type="text" id="edit-pw-input" placeholder="Your name…" onkeydown="if(event.key==='Enter')checkEditPw()" autocomplete="off">
+    <div class="modal-err" id="edit-pw-err">Name not recognised. Please enter a valid contact person name.</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('pw-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="checkEditPw()">Unlock &amp; Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK UPLOAD MODAL -->
+<div class="modal-backdrop" id="upload-modal">
+  <div class="modal" style="width:500px">
+    <h3>⬆ Bulk Upload Agreements</h3>
+    <p>Download the template (pre-filled with current data), edit, then re-upload.</p>
+    <div style="margin-bottom:12px"><button class="btn btn-secondary btn-sm" onclick="downloadTrackerTemplate()">⬇ Download Template</button></div>
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('upload-file-input').click()">
+      <div class="uz-icon">📊</div>
+      <p>Click to browse or <span>drag &amp; drop</span> your Excel file here</p>
+      <p style="font-size:11px;margin-top:4px">Accepts .xlsx only</p>
+    </div>
+    <input type="file" id="upload-file-input" accept=".xlsx" style="display:none" onchange="handleUploadFile(this)">
+    <div id="upload-status" style="font-size:12.5px;margin-top:8px;display:none"></div>
+    <div style="margin-top:10px;display:none;gap:12px;align-items:center" id="upload-mode-row">
+      <label style="font-size:12.5px;font-weight:500">Mode:</label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="radio" name="upload-mode" value="replace" checked> Replace all</label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="radio" name="upload-mode" value="append"> Append</label>
+    </div>
+    <div class="upload-note">⚠️ Contract No. auto-generated. Leave End Date blank = Indefinite.</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('upload-modal')">Cancel</button>
+      <button class="btn btn-success" id="do-upload-btn" onclick="doUpload()" disabled>Import to SharePoint</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPOVER -->
+<div class="pop-overlay" id="pop-overlay" style="display:none" onclick="closePopover()"></div>
+<div class="popover" id="popover" style="display:none">
+  <input class="pop-search" type="text" placeholder="Search…" oninput="filterPop(this.value)" id="pop-search-input">
+  <div class="pop-list" id="pop-list"></div>
+  <div style="margin-top:8px;text-align:right"><button class="btn btn-secondary btn-xs" onclick="closePopover()">Done</button></div>
+</div>
+
+<div class="toast" id="toast"><span id="toast-msg"></span></div>
+
+<script>
+'use strict';
+
+// ════════════════════════════════════════════════════
+// SHAREPOINT CONFIG
+// ════════════════════════════════════════════════════
+const SP_SITE = 'https://oneharman.sharepoint.com/sites/FinanceTaxationHarmanCorporateTax';
+const SP_AG_LIST  = 'IC_Agreements';
+const SP_M_LIST   = 'IC_MasterData';
+const SP_API      = `${SP_SITE}/_api/web/lists/getbytitle`;
+
+// ════════════════════════════════════════════════════
+// SHAREPOINT REST API HELPERS
+// ════════════════════════════════════════════════════
+let spDigest = '';
+
+async function getDigest(){
+  try{
+    const r = await fetch(`${SP_SITE}/_api/contextinfo`, {
+      method:'POST',
+      headers:{'Accept':'application/json;odata=verbose','Content-Type':'application/json;odata=verbose'}
+    });
+    const d = await r.json();
+    spDigest = d.d.GetContextWebInformation.FormDigestValue;
+  }catch(e){ console.error('Digest error',e); }
+}
+
+async function spGet(list, query=''){
+  const url = `${SP_API}('${list}')/items?$top=5000${query ? '&' + query : ''}`;
+  const r = await fetch(url, {headers:{'Accept':'application/json;odata=verbose'}});
+  if(!r.ok) throw new Error(`GET ${list} failed: ${r.status}`);
+  const d = await r.json();
+  return d.d.results;
+}
+
+async function spPost(list, body){
+  if(!spDigest) await getDigest();
+  const r = await fetch(`${SP_API}('${list}')/items`, {
+    method:'POST',
+    headers:{
+      'Accept':'application/json;odata=verbose',
+      'Content-Type':'application/json;odata=verbose',
+      'X-RequestDigest': spDigest
+    },
+    body: JSON.stringify({'__metadata':{'type': await getListItemType(list)}, ...body})
+  });
+  if(!r.ok){ const t=await r.text(); throw new Error(`POST failed: ${r.status} ${t}`); }
+  return (await r.json()).d;
+}
+
+async function spPatch(list, itemId, body){
+  if(!spDigest) await getDigest();
+  const r = await fetch(`${SP_API}('${list}')/items(${itemId})`, {
+    method:'POST',
+    headers:{
+      'Accept':'application/json;odata=verbose',
+      'Content-Type':'application/json;odata=verbose',
+      'X-RequestDigest': spDigest,
+      'IF-MATCH':'*',
+      'X-HTTP-Method':'MERGE'
+    },
+    body: JSON.stringify({'__metadata':{'type': await getListItemType(list)}, ...body})
+  });
+  if(!r.ok){ const t=await r.text(); throw new Error(`PATCH failed: ${r.status} ${t}`); }
+}
+
+async function spDelete(list, itemId){
+  if(!spDigest) await getDigest();
+  await fetch(`${SP_API}('${list}')/items(${itemId})`, {
+    method:'POST',
+    headers:{
+      'Accept':'application/json;odata=verbose',
+      'X-RequestDigest': spDigest,
+      'IF-MATCH':'*',
+      'X-HTTP-Method':'DELETE'
+    }
+  });
+}
+
+const _listTypes = {};
+async function getListItemType(list){
+  if(_listTypes[list]) return _listTypes[list];
+  const r = await fetch(`${SP_API}('${list}')?$select=ListItemEntityTypeFullName`, {headers:{'Accept':'application/json;odata=verbose'}});
+  const d = await r.json();
+  _listTypes[list] = d.d.ListItemEntityTypeFullName;
+  return _listTypes[list];
+}
+
+// Get current logged-in user
+async function getCurrentUser(){
+  try{
+    const r = await fetch(`${SP_SITE}/_api/web/currentuser`, {headers:{'Accept':'application/json;odata=verbose'}});
+    const d = await r.json();
+    return d.d.Title || d.d.LoginName || 'Unknown';
+  }catch(e){ return 'Unknown'; }
+}
+
+// ════════════════════════════════════════════════════
+// MASTER DATA DEFAULTS
+// ════════════════════════════════════════════════════
+const M_DEFAULT = {
+  status:     {label:'Status',                   icon:'🔵', items:['Executed','Drafting','Pending Execution']},
+  version:    {label:'Version',                  icon:'📝', items:['Original','Amendment','Renewed']},
+  parties:    {label:'Intercompany Party Names', icon:'🏢', items:[
+    'Harman Professional Inc.','Harman International (India) Private Limited',
+    'Harman Becker Automotive Systems Manufacturing Kft',
+    'Harman Da Amazonia Industria Eletronica E Participacoes Ltda',
+    'Harman Becker Automotive Systems, Inc.','Harman (China) Technologies Co., Ltd.',
+    'Harman Becker Automotive System Gmbh','Harman Connected Services Corporation India Pvt. Ltd',
+    'Harman International Industries Inc.','Harman Professional KFT',
+    'Harman Automotive Electronic Systems (Suzhou) Co Ltd',
+    'Harman International (China) Holding Co Ltd','Harman International Japan Co., Ltd.',
+    'Harman Singapore Pte. Ltd.','Harman Connected Services Solutions (Chengdu) Co. Ltd.',
+    'Harman Connected Services OOO- Russia','Harman Technology (Shenzhen) Co.,Ltd.-SHENZHEN china',
+    'Harman Holding GmbH & Co. KG','Harman Do Brasil Industria Eletronica E Participacoes Ltda.',
+    'HARMAN CONNECTED SERVICES INC','Harman Professional Denmark ApS','Red Bend Ltd.',
+    'Harman Holding Limited','Samsung Semiconductor Europe GMBH',
+    'Samsung India Electronics Pvt. Ltd.','Samsung Electro-Mechanics Pte. Ltd.'
+  ]},
+  division:   {label:'Division',                 icon:'🏭', items:['Automotive','Lifestyle_Pro','Lifestyle_CoA']},
+  category:   {label:'Category of Contract',     icon:'📁', items:['Service','Material','License','Lending']},
+  subcategory:{label:'Subcategory of Contract',  icon:'📂', items:[
+    'Engineering Services','SWD Services','Sales and Marketing Services',
+    'Procurement Support Services','Administrative Services','Distribution',
+    'Sale of materials','Licensing- Brand','Licensing-Technology','Contract Manufacturing','Lending of money'
+  ]},
+  tpMethod:   {label:'Remuneration / TP Method', icon:'💰', items:[
+    'Commission-% of sales','Royalty-% of sales','Cost Plus',
+    'Residual Profit Transfer','TNMM-OP/OR','TNMM-OP/OC','LIBOR+Markup'
+  ]},
+  countries:  {label:'Countries',                icon:'🌍', items:[
+    'Argentina','Australia','Austria','Bangladesh','Belgium','Brazil','Canada','Chile','China',
+    'Colombia','Czech Republic','Denmark','Egypt','Finland','France','Germany','Ghana','Greece',
+    'Hungary','India','Indonesia','Iran','Ireland','Israel','Italy','Japan','Jordan','Kenya',
+    'South Korea','Malaysia','Mexico','Morocco','Netherlands','New Zealand','Nigeria','Norway',
+    'Pakistan','Peru','Philippines','Poland','Portugal','Romania','Russia','Saudi Arabia',
+    'Singapore','South Africa','Spain','Sweden','Switzerland','Taiwan','Thailand','Turkey',
+    'Ukraine','United Arab Emirates','United Kingdom','United States','Vietnam'
+  ]},
+  contacts:   {label:'Contact Persons',          icon:'👤', items:['Abin Abraham','Mukund Madhusudhan']}
+};
+const M = Object.fromEntries(Object.entries(M_DEFAULT).map(([k,v])=>[k,{...v,items:[...v.items]}]));
+const MASTER_PW = 'Harman@1234';
+let masterUnlocked = false;
+
+// ════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════
+let rowCtr = 0, agreements = [];
+let popTarget = null, popSelected = [], popAllItems = [];
+let pendingEditId = null, uploadBuffer = [];
+let formAgId = null, formData = {};
+let currentUser = '';
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+// ════════════════════════════════════════════════════
+// SYNC STATUS UI
+// ════════════════════════════════════════════════════
+function setSyncStatus(state, msg){
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-msg');
+  dot.className = 'sync-dot' + (state==='syncing'?' syncing':state==='error'?' error':'');
+  txt.textContent = msg;
+}
+
+// ════════════════════════════════════════════════════
+// SHAREPOINT DATA LOAD
+// ════════════════════════════════════════════════════
+async function loadFromSharePoint(){
+  setSyncStatus('syncing','Loading…');
+  try{
+    // Load master data
+    const mItems = await spGet(SP_M_LIST);
+    if(mItems.length){
+      mItems.forEach(item=>{
+        const key = item.Category;
+        if(M[key]){
+          try{ M[key].items = JSON.parse(item.Items); }catch(e){}
+        }
+      });
+    } else {
+      // First time — push defaults to SharePoint
+      await saveMasterToSharePoint();
+    }
+
+    // Load agreements
+    const agItems = await spGet(SP_AG_LIST, '$orderby=Id asc');
+    agreements = [];
+    document.getElementById('tbl-body').innerHTML = '';
+    rowCtr = 0;
+
+    agItems.forEach(item=>{
+      let subLines = [{division:'',category:'',subcategory:'',tpMethod:'',tpMarkup:''}];
+      try{ subLines = JSON.parse(item.SubLines || '[]') || subLines; }catch(e){}
+      const ag = {
+        id: item.Id,          // Use SharePoint item ID
+        spId: item.Id,        // SharePoint list item ID for updates/deletes
+        contractNum: item.ContractNum || '',
+        status: item.Status || '',
+        execDate: item.ExecDate || '',
+        version: item.AgreementVersion || '',
+        priorContractRef: item.PriorContractRef || '',
+        firstParties: tryParseArr(item.FirstParties),
+        countriesFirst: tryParseArr(item.CountriesFirst),
+        secondParties: tryParseArr(item.SecondParties),
+        countriesSecond: tryParseArr(item.CountriesSecond),
+        startDate: item.StartDate || '',
+        endDate: item.EndDate || '',
+        endDateIndefinite: item.EndDateIndefinite || false,
+        contractFolder: item.ContractFolder || '',
+        contactPerson: item.ContactPerson || '',
+        lastEditedBy: item.LastEditedBy || '',
+        saved: true,
+        subLines
+      };
+      if(ag.id > rowCtr) rowCtr = ag.id;
+      agreements.push(ag);
+    });
+
+    // Re-render
+    document.getElementById('empty-row')?.remove();
+    if(agreements.length){
+      agreements.forEach(ag => renderAg(ag));
+    } else {
+      checkEmpty();
+    }
+    updateStats();
+    populateFilterDropdowns();
+    applyFilters();
+    setSyncStatus('ok', `Connected · ${agreements.length} agreements`);
+  }catch(e){
+    console.error('Load error',e);
+    setSyncStatus('error','Load failed — check connection');
+    toast('Failed to load from SharePoint: ' + e.message, 'err');
+  }
+}
+
+function tryParseArr(v){
+  if(!v) return [];
+  try{ return JSON.parse(v); }catch(e){ return v.split(';').map(s=>s.trim()).filter(Boolean); }
+}
+
+// ════════════════════════════════════════════════════
+// SHAREPOINT SAVE — AGREEMENTS
+// ════════════════════════════════════════════════════
+function agToSPBody(ag){
+  return {
+    ContractNum: ag.contractNum,
+    Status: ag.status,
+    ExecDate: ag.execDate,
+    AgreementVersion: ag.version,
+    PriorContractRef: ag.priorContractRef || '',
+    FirstParties: JSON.stringify(ag.firstParties),
+    CountriesFirst: JSON.stringify(ag.countriesFirst),
+    SecondParties: JSON.stringify(ag.secondParties),
+    CountriesSecond: JSON.stringify(ag.countriesSecond),
+    StartDate: ag.startDate,
+    EndDate: ag.endDate,
+    EndDateIndefinite: ag.endDateIndefinite,
+    ContractFolder: ag.contractFolder,
+    ContactPerson: ag.contactPerson,
+    LastEditedBy: ag.lastEditedBy || currentUser,
+    SubLines: JSON.stringify(ag.subLines),
+    Title: ag.contractNum   // Title is required by SharePoint
+  };
+}
+
+async function saveAgToSP(ag){
+  setSyncStatus('syncing','Saving…');
+  try{
+    if(ag.spId){
+      await spPatch(SP_AG_LIST, ag.spId, agToSPBody(ag));
+    } else {
+      const result = await spPost(SP_AG_LIST, agToSPBody(ag));
+      ag.spId = result.Id;
+      ag.id = result.Id;
+    }
+    setSyncStatus('ok','Saved ✓');
+  }catch(e){
+    setSyncStatus('error','Save failed');
+    throw e;
+  }
+}
+
+async function deleteAgFromSP(spId){
+  setSyncStatus('syncing','Deleting…');
+  try{
+    await spDelete(SP_AG_LIST, spId);
+    setSyncStatus('ok','Deleted ✓');
+  }catch(e){
+    setSyncStatus('error','Delete failed');
+    throw e;
+  }
+}
+
+// ════════════════════════════════════════════════════
+// SHAREPOINT SAVE — MASTER DATA
+// ════════════════════════════════════════════════════
+async function saveMasterToSharePoint(){
+  setSyncStatus('syncing','Saving master data…');
+  try{
+    // Get existing master items to know if we update or create
+    const existing = await spGet(SP_M_LIST);
+    const existingMap = {};
+    existing.forEach(item => existingMap[item.Category] = item.Id);
+
+    for(const [key, meta] of Object.entries(M)){
+      const body = {
+        Title: key,
+        Category: key,
+        Items: JSON.stringify(meta.items)
+      };
+      if(existingMap[key]){
+        await spPatch(SP_M_LIST, existingMap[key], body);
+      } else {
+        await spPost(SP_M_LIST, body);
+      }
+    }
+    setSyncStatus('ok','Master data saved ✓');
+  }catch(e){
+    setSyncStatus('error','Master save failed');
+    console.error(e);
+    throw e;
+  }
+}
+
+// ════════════════════════════════════════════════════
+// DATE HELPERS
+// ════════════════════════════════════════════════════
+function parseDate(s){if(!s)return null;const d=new Date(s);return isNaN(d)?null:d;}
+function isExpired(ag){if(ag.endDateIndefinite||!ag.endDate)return false;const d=parseDate(ag.endDate);return d&&d<TODAY;}
+function isExpiringSoon(ag){if(ag.endDateIndefinite||!ag.endDate)return false;const d=parseDate(ag.endDate);if(!d||d<TODAY)return false;const lim=new Date(TODAY);lim.setMonth(lim.getMonth()+3);return d<=lim;}
+function activityStatus(ag){if(ag.status!=='Executed')return'N/A';if(ag.endDateIndefinite||!ag.endDate)return'Indefinite';if(isExpired(ag))return'Expired';if(isExpiringSoon(ag))return'Expiring Soon';return'Active';}
+function isActiveAg(ag){if(ag.status!=='Executed')return true;return!isExpired(ag);}
+
+// ════════════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════════════
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',(t==='tracker'&&i===0)||(t==='master'&&i===1)));
+  document.getElementById('page-tracker').classList.toggle('active',t==='tracker');
+  document.getElementById('page-master').classList.toggle('active',t==='master');
+  if(t==='master'){masterUnlocked?showMasterContent():showMasterLock();}
+}
+
+// ════════════════════════════════════════════════════
+// MASTER LOCK
+// ════════════════════════════════════════════════════
+function showMasterLock(){document.getElementById('master-lock-view').style.display='block';document.getElementById('master-content-view').style.display='none';document.getElementById('master-pw-input').value='';document.getElementById('master-pw-err').style.display='none';}
+function showMasterContent(){document.getElementById('master-lock-view').style.display='none';document.getElementById('master-content-view').style.display='block';renderMaster();}
+function checkMasterPw(){const v=document.getElementById('master-pw-input').value;if(v===MASTER_PW){masterUnlocked=true;showMasterContent();}else{document.getElementById('master-pw-err').style.display='block';document.getElementById('master-pw-input').value='';}}
+function lockMaster(){masterUnlocked=false;showMasterLock();}
+
+// ════════════════════════════════════════════════════
+// AGREEMENT FORM
+// ════════════════════════════════════════════════════
+function openAgForm(agId){
+  formAgId=agId;
+  const isNew=agId===null;
+  document.getElementById('ag-modal-title').textContent=isNew?'New Agreement':'Edit Agreement';
+  if(isNew){
+    populateFormSelects();
+    const y=new Date().getFullYear();
+    document.getElementById('f-contractNum').value=`IC-${y}-${String(rowCtr+1).padStart(4,'0')} (auto)`;
+    document.getElementById('f-status').value='';
+    document.getElementById('f-execDate').value='';
+    document.getElementById('f-version').value='';
+    document.getElementById('f-startDate').value='';
+    document.getElementById('f-endDate').value='';
+    document.getElementById('f-endDate').disabled=false;
+    document.getElementById('f-endDate').style.opacity='1';
+    document.getElementById('f-indefinite').checked=false;
+    document.getElementById('f-folder').value='';
+    document.getElementById('f-contact').value='';
+    document.getElementById('f-priorRef').value='';
+    document.getElementById('prior-ref-group').style.display='none';
+    formData={firstParties:[],countriesFirst:[],secondParties:[],countriesSecond:[],
+      subLines:[{division:'',category:'',subcategory:'',tpMethod:'',tpMarkup:''}]};
+  } else {
+    const ag=agreements.find(a=>a.id===agId);if(!ag)return;
+    populateFormSelects(ag.status,ag.version,ag.contactPerson);
+    document.getElementById('f-contractNum').value=ag.contractNum;
+    document.getElementById('f-execDate').value=ag.execDate;
+    document.getElementById('f-startDate').value=ag.startDate;
+    document.getElementById('f-indefinite').checked=!!ag.endDateIndefinite;
+    document.getElementById('f-endDate').value=ag.endDateIndefinite?'':ag.endDate;
+    document.getElementById('f-endDate').disabled=!!ag.endDateIndefinite;
+    document.getElementById('f-endDate').style.opacity=ag.endDateIndefinite?'0.35':'1';
+    document.getElementById('f-folder').value=ag.contractFolder;
+    document.getElementById('f-priorRef').value=ag.priorContractRef||'';
+    togglePriorRef();
+    formData={
+      firstParties:[...(ag.firstParties||[])],
+      countriesFirst:[...(ag.countriesFirst||[])],
+      secondParties:[...(ag.secondParties||[])],
+      countriesSecond:[...(ag.countriesSecond||[])],
+      subLines:(ag.subLines||[{division:'',category:'',subcategory:'',tpMethod:'',tpMarkup:''}]).map(sl=>({...sl}))
+    };
+  }
+  renderFormTags();
+  renderFormSLs();
+  document.getElementById('ag-modal').classList.add('open');
+}
+function closeAgForm(){document.getElementById('ag-modal').classList.remove('open');}
+
+function populateFormSelects(status='',version='',contact=''){
+  const q=(id,arr,cur)=>{const curL=(cur||'').toLowerCase();document.getElementById(id).innerHTML=`<option value=""></option>`+arr.map(v=>`<option value="${esc(v)}"${v.toLowerCase()===curL?' selected':''}>${esc(v)}</option>`).join('');};
+  q('f-status',M.status.items,status);q('f-version',M.version.items,version);q('f-contact',M.contacts.items,contact);
+}
+function togglePriorRef(){const v=document.getElementById('f-version').value;document.getElementById('prior-ref-group').style.display=(v&&v!=='Original')?'block':'none';}
+function toggleFormIndefDate(chk){const d=document.getElementById('f-endDate');d.disabled=chk.checked;d.style.opacity=chk.checked?'0.35':'1';if(chk.checked)d.value='';}
+
+function renderFormTags(){
+  ['firstParties','countriesFirst','secondParties','countriesSecond'].forEach(field=>{
+    const isC=field.toLowerCase().includes('countr');
+    const el=document.getElementById(`f-${field}-field`);if(!el)return;
+    el.innerHTML=(formData[field]||[]).map((v,i)=>`<span class="form-tag${isC?' country':''}">${esc(v)}<button class="form-tag-x" onclick="removeFormTag('${field}',${i})">×</button></span>`).join('')+`<button class="form-tag-add" onclick="openFormPop('${field}',${isC})">＋ Add</button>`;
+  });
+}
+function removeFormTag(field,idx){formData[field].splice(idx,1);renderFormTags();}
+
+function openFormPop(field,isCountry){
+  popTarget={field,isCountry};
+  popSelected=[...(formData[field]||[])];
+  popAllItems=isCountry?[...M.countries.items]:[...M.parties.items];
+  const el=document.getElementById(`f-${field}-field`);
+  const rect=el.getBoundingClientRect();
+  const pop=document.getElementById('popover');
+  document.getElementById('pop-overlay').style.display='block';
+  pop.style.display='block';
+  document.getElementById('pop-search-input').value='';
+  pop.style.left=Math.min(rect.left,window.innerWidth-335)+'px';
+  pop.style.top=Math.min(rect.bottom+4,window.innerHeight-295)+'px';
+  renderPopList(popAllItems,'');
+  setTimeout(()=>document.getElementById('pop-search-input').focus(),40);
+}
+
+function addFormSL(){syncFormSLs();formData.subLines.push({division:'',category:'',subcategory:'',tpMethod:'',tpMarkup:''});renderFormSLs();}
+function removeFormSL(idx){if(formData.subLines.length<=1){toast('At least one service line required.','err');return;}syncFormSLs();formData.subLines.splice(idx,1);renderFormSLs();}
+function renderFormSLs(){
+  const tbody=document.getElementById('f-sl-body');tbody.innerHTML='';
+  (formData.subLines||[]).forEach((sl,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="text-align:center;font-size:11px;color:var(--text-muted)">Line ${i+1}</td><td><select class="fsl-div" data-i="${i}">${opts(M.division.items,sl.division)}</select></td><td><select class="fsl-cat" data-i="${i}">${opts(M.category.items,sl.category)}</select></td><td><select class="fsl-sub" data-i="${i}">${opts(M.subcategory.items,sl.subcategory)}</select></td><td><select class="fsl-tp" data-i="${i}">${opts(M.tpMethod.items,sl.tpMethod)}</select></td><td><input class="fsl-mk" data-i="${i}" type="number" step="0.01" min="0" placeholder="%" value="${esc(String(sl.tpMarkup||''))}"></td><td style="text-align:center">${formData.subLines.length>1?`<button class="btn-dghost btn-xs" onclick="removeFormSL(${i})">✕</button>`:''}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+function syncFormSLs(){
+  (formData.subLines||[]).forEach((sl,i)=>{
+    sl.division=document.querySelector(`.fsl-div[data-i="${i}"]`)?.value||sl.division||'';
+    sl.category=document.querySelector(`.fsl-cat[data-i="${i}"]`)?.value||sl.category||'';
+    sl.subcategory=document.querySelector(`.fsl-sub[data-i="${i}"]`)?.value||sl.subcategory||'';
+    sl.tpMethod=document.querySelector(`.fsl-tp[data-i="${i}"]`)?.value||sl.tpMethod||'';
+    sl.tpMarkup=document.querySelector(`.fsl-mk[data-i="${i}"]`)?.value||sl.tpMarkup||'';
+  });
+}
+
+async function saveAgForm(){
+  syncFormSLs();
+  const btn=document.getElementById('save-ag-btn');
+  btn.disabled=true;btn.textContent='Saving…';
+  const indef=document.getElementById('f-indefinite').checked;
+  const version=document.getElementById('f-version').value;
+  const data={
+    status:document.getElementById('f-status').value,
+    execDate:document.getElementById('f-execDate').value,
+    version,
+    priorContractRef:(version&&version!=='Original')?document.getElementById('f-priorRef').value:'',
+    firstParties:[...formData.firstParties],
+    countriesFirst:[...formData.countriesFirst],
+    secondParties:[...formData.secondParties],
+    countriesSecond:[...formData.countriesSecond],
+    startDate:document.getElementById('f-startDate').value,
+    endDate:indef?'':document.getElementById('f-endDate').value,
+    endDateIndefinite:indef,
+    contractFolder:document.getElementById('f-folder').value,
+    contactPerson:document.getElementById('f-contact').value,
+    lastEditedBy:currentUser,
+    subLines:formData.subLines.map(sl=>({...sl}))
+  };
+  try{
+    if(formAgId===null){
+      // New agreement — generate contract number
+      rowCtr++;
+      const y=new Date().getFullYear();
+      data.contractNum=`IC-${y}-${String(rowCtr).padStart(4,'0')}`;
+      const ag={id:null,spId:null,saved:true,...data};
+      await saveAgToSP(ag);
+      agreements.push(ag);
+      document.getElementById('empty-row')?.remove();
+      renderAg(ag);
+      setTimeout(()=>document.getElementById('tbl-scroll').scrollTop=99999,60);
+    } else {
+      const ag=agreements.find(a=>a.id===formAgId);if(!ag){btn.disabled=false;btn.textContent='💾 Save Agreement';return;}
+      Object.assign(ag,data);
+      await saveAgToSP(ag);
+      document.querySelectorAll(`[data-agid="${ag.id}"]`).forEach(el=>el.remove());
+      renderAg(ag);
+    }
+    updateStats();populateFilterDropdowns();applyFilters();
+    closeAgForm();
+    toast(formAgId===null?'Agreement saved to SharePoint ✓':'Agreement updated in SharePoint ✓','ok');
+  }catch(e){
+    toast('Save failed: '+e.message,'err');
+    console.error(e);
+  }finally{
+    btn.disabled=false;btn.textContent='💾 Save Agreement';
+  }
+}
+
+// ════════════════════════════════════════════════════
+// EDIT LOCK
+// ════════════════════════════════════════════════════
+function requestEdit(id){
+  pendingEditId=id;
+  document.getElementById('edit-pw-input').value='';
+  document.getElementById('edit-pw-err').style.display='none';
+  document.getElementById('pw-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('edit-pw-input').focus(),100);
+}
+function checkEditPw(){
+  const val=document.getElementById('edit-pw-input').value.trim();
+  const matched=M.contacts.items.find(n=>n.toLowerCase()===val.toLowerCase());
+  if(matched){
+    const ag=agreements.find(a=>a.id===pendingEditId);
+    if(ag) ag.lastEditedBy=matched;
+    closeModal('pw-modal');
+    openAgForm(pendingEditId);
+    pendingEditId=null;
+    toast(`Editing unlocked by ${matched}`,'ok');
+  } else {
+    document.getElementById('edit-pw-err').style.display='block';
+  }
+}
+
+// ════════════════════════════════════════════════════
+// DELETE
+// ════════════════════════════════════════════════════
+async function removeAgreement(id){
+  if(!confirm('Delete this agreement from SharePoint? This cannot be undone.'))return;
+  const ag=agreements.find(a=>a.id===id);if(!ag)return;
+  try{
+    if(ag.spId) await deleteAgFromSP(ag.spId);
+    agreements=agreements.filter(a=>a.id!==id);
+    document.querySelectorAll(`[data-agid="${id}"]`).forEach(el=>el.remove());
+    checkEmpty();updateStats();renumber();
+    toast('Deleted from SharePoint ✓','ok');
+  }catch(e){toast('Delete failed: '+e.message,'err');}
+}
+
+// ════════════════════════════════════════════════════
+// RENDER TABLE
+// ════════════════════════════════════════════════════
+function renderAg(ag){
+  const tbody=document.getElementById('tbl-body');
+  const rn=agreements.indexOf(ag)+1;
+  const act=activityStatus(ag);
+  const exp=isExpired(ag),soon=isExpiringSoon(ag);
+  const tr=document.createElement('tr');
+  tr.className='main-row saved-mode'+(exp?' row-expired':soon?' row-expiring-soon':'');
+  tr.setAttribute('data-agid',ag.id);
+
+  const actBadge=act==='Active'?`<span class="active-badge">✅ Active</span>`
+    :act==='Expired'?`<span class="expired-badge">🔴 Expired</span>`
+    :act==='Expiring Soon'?`<span class="expiring-badge">⚠️ Expiring Soon</span>`
+    :act==='Indefinite'?`<span class="indefinite-badge">♾ Indefinite</span>`
+    :`<span class="ro-val muted">${act}</span>`;
+
+  const endCell=ag.endDateIndefinite?'<span class="indefinite-badge">♾ Indefinite</span>'
+    :exp?`<span class="expired-badge">🔴 ${ag.endDate}</span>`
+    :soon?`<span class="expiring-badge">⚠️ ${ag.endDate}</span>`
+    :`<span class="ro-val">${ag.endDate||'—'}</span>`;
+
+  tr.innerHTML=`
+    <td class="fr fr1 bd" style="text-align:center;font-size:11px;color:var(--text-muted)">${rn}</td>
+    <td class="fr fr2 bd"><span class="cnum">${esc(ag.contractNum)}</span></td>
+    <td data-val="${esc(ag.status)}">${statusBadge(ag.status)}</td>
+    <td data-val="${esc(act)}">${actBadge}</td>
+    <td data-val="${esc(ag.execDate)}"><span class="ro-val">${ag.execDate||'—'}</span></td>
+    <td data-val="${esc(ag.version)}"><span class="ro-val">${ag.version||'—'}</span></td>
+    <td data-val="${esc(ag.priorContractRef||'')}">${ag.priorContractRef?`<span class="ro-val" style="font-family:'IBM Plex Mono',monospace;font-size:11px">${esc(ag.priorContractRef)}</span>`:'<span class="ro-val muted">—</span>'}</td>
+    <td data-val="${esc((ag.firstParties||[]).join(';'))}">${roTags(ag.firstParties,'')}</td>
+    <td data-val="${esc((ag.countriesFirst||[]).join(';'))}">${roTags(ag.countriesFirst,'country')}</td>
+    <td data-val="${esc((ag.secondParties||[]).join(';'))}">${roTags(ag.secondParties,'')}</td>
+    <td data-val="${esc((ag.countriesSecond||[]).join(';'))}">${roTags(ag.countriesSecond,'country')}</td>
+    <td colspan="5" data-merged="1" style="color:var(--text-muted);font-size:11px;font-style:italic">↓ sub-lines below</td>
+    <td data-val="${esc(ag.startDate)}"><span class="ro-val">${ag.startDate||'—'}</span></td>
+    <td data-val="${ag.endDateIndefinite?'Indefinite':esc(ag.endDate||'')}">${endCell}</td>
+    <td data-val="${esc(ag.contractFolder||'')}"><span class="ro-val" style="max-width:180px">${esc(ag.contractFolder)||'—'}</span></td>
+    <td data-val="${esc(ag.contactPerson||'')}"><span class="ro-val">${esc(ag.contactPerson)||'—'}</span></td>
+    <td data-val="${esc(ag.lastEditedBy||'')}">${ag.lastEditedBy?`<span class="edited-by-badge">✏️ ${esc(ag.lastEditedBy)}</span>`:'<span class="ro-val muted">—</span>'}</td>
+    <td><div style="display:flex;gap:5px;flex-wrap:wrap">
+      <button class="btn btn-warn btn-sm" onclick="requestEdit(${ag.id})">✏️ Edit</button>
+      <button class="btn-dghost" onclick="removeAgreement(${ag.id})">🗑</button>
+    </div></td>
+  `;
+
+  const agIdx=agreements.indexOf(ag);
+  const nextAg=agreements[agIdx+1];
+  const anchorRow=nextAg?tbody.querySelector(`tr.main-row[data-agid="${nextAg.id}"]`):null;
+  if(anchorRow) tbody.insertBefore(tr,anchorRow); else tbody.appendChild(tr);
+  ag.subLines.forEach((_,si)=>{
+    const slRow=renderSLNode(ag,si);
+    if(anchorRow) tbody.insertBefore(slRow,anchorRow); else tbody.appendChild(slRow);
+  });
+}
+
+function renderSLNode(ag,si){
+  const sl=ag.subLines[si];
+  const exp=isExpired(ag),soon=isExpiringSoon(ag);
+  const sr=document.createElement('tr');
+  sr.className='sub-row saved-mode'+(exp?' row-expired':soon?' row-expiring-soon':'');
+  sr.setAttribute('data-agid',ag.id);sr.setAttribute('data-si',si);
+  sr.innerHTML=`
+    <td class="fr fr1 bd" style="text-align:center;font-size:10px;color:#bbb">↳</td>
+    <td class="fr fr2 bd" style="font-size:10.5px;color:var(--text-muted);padding-left:14px">Line ${si+1}</td>
+    <td colspan="9" style="background:inherit"></td>
+    <td data-val="${esc(sl.division||'')}"><span class="ro-val">${esc(sl.division)||'—'}</span></td>
+    <td data-val="${esc(sl.category||'')}"><span class="ro-val">${esc(sl.category)||'—'}</span></td>
+    <td data-val="${esc(sl.subcategory||'')}"><span class="ro-val">${esc(sl.subcategory)||'—'}</span></td>
+    <td data-val="${esc(sl.tpMethod||'')}"><span class="ro-val">${esc(sl.tpMethod)||'—'}</span></td>
+    <td data-val="${esc(String(sl.tpMarkup||''))}"><span class="ro-val">${sl.tpMarkup||'—'}</span></td>
+    <td colspan="6" style="background:inherit"></td><td></td>`;
+  return sr;
+}
+
+function statusBadge(s){const m={'Executed':'background:#e3f5ef;color:#057a55','Drafting':'background:#fde8e8;color:#c81e1e','Pending Execution':'background:#fef3c7;color:#92400e'};const st=m[s]||'background:#f3f4f6;color:#374151';return s?`<span style="${st};padding:2px 9px;border-radius:20px;font-size:10.5px;font-weight:600;white-space:nowrap">${esc(s)}</span>`:'<span class="ro-val muted">—</span>';}
+function roTags(arr,type){if(!arr||!arr.length)return'<span class="ro-val muted">—</span>';const cls=type==='country'?'ro-tag ro-tag-country':'ro-tag';return`<div style="display:flex;flex-wrap:wrap;gap:3px;padding:2px 0">${arr.map(v=>`<span class="${cls}">${esc(v)}</span>`).join('')}</div>`;}
+
+// ════════════════════════════════════════════════════
+// STATS + DRILL-DOWN
+// ════════════════════════════════════════════════════
+function updateStats(){
+  const t=agreements.length;
+  document.getElementById('s-total').textContent=t;
+  document.getElementById('s-active').textContent=agreements.filter(a=>a.status==='Executed'&&!isExpired(a)).length;
+  document.getElementById('s-nonactive').textContent=agreements.filter(a=>a.status==='Executed'&&isExpired(a)).length;
+  document.getElementById('s-expiring').textContent=agreements.filter(a=>a.status==='Executed'&&isExpiringSoon(a)).length;
+  document.getElementById('s-pend').textContent=agreements.filter(a=>a.status==='Pending Execution').length;
+  document.getElementById('s-draft').textContent=agreements.filter(a=>a.status==='Drafting').length;
+  document.getElementById('row-count').textContent=`${t} agreement${t!==1?'s':''}`;
+}
+
+function openDrill(type){
+  const titles={all:'All Agreements',active:'Active Executed Agreements',nonactive:'Non-Active (Expired) Agreements',expiring:'Expiring Within 3 Months',pending:'Pending Execution',drafting:'Drafting'};
+  const fns={all:()=>true,active:a=>a.status==='Executed'&&!isExpired(a),nonactive:a=>a.status==='Executed'&&isExpired(a),expiring:a=>a.status==='Executed'&&isExpiringSoon(a),pending:a=>a.status==='Pending Execution',drafting:a=>a.status==='Drafting'};
+  const list=agreements.filter(fns[type]||fns.all);
+  const title=`${titles[type]||'Agreements'} — ${list.length} record(s)`;
+  const rows=list.length?list.map(ag=>{
+    const act=activityStatus(ag);
+    const actBadge=act==='Active'?`<span style="background:#e3f5ef;color:#057a55;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600">✅ Active</span>`:act==='Expired'?`<span style="background:#fde8e8;color:#c81e1e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600">🔴 Expired</span>`:act==='Expiring Soon'?`<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600">⚠️ Expiring Soon</span>`:act==='Indefinite'?`<span style="background:#f0fdf4;color:#166534;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600">♾ Indefinite</span>`:`<span style="color:#6b7280;font-size:11px">${act}</span>`;
+    const ss={'Executed':'background:#e3f5ef;color:#057a55','Drafting':'background:#fde8e8;color:#c81e1e','Pending Execution':'background:#fef3c7;color:#92400e'}[ag.status]||'background:#f3f4f6;color:#374151';
+    const slRows=ag.subLines.map((sl,si)=>`<tr style="background:#f9fafb"><td colspan="5" style="border-right:3px solid #1a56db;padding-left:24px;font-size:11px;color:#6b7280">↳ Line ${si+1}</td><td>${sl.division||'—'}</td><td>${sl.category||'—'}</td><td>${sl.subcategory||'—'}</td><td>${sl.tpMethod||'—'}</td><td>${sl.tpMarkup||'—'}</td><td colspan="4"></td></tr>`).join('');
+    return`<tr><td style="font-family:monospace;font-size:11px;background:#eaf0ff;color:#1a56db;border-radius:4px;padding:2px 7px;white-space:nowrap">${ag.contractNum}</td><td><span style="${ss};padding:2px 9px;border-radius:20px;font-size:10.5px;font-weight:600;white-space:nowrap">${ag.status||'—'}</span></td><td>${actBadge}</td><td style="font-size:11.5px">${ag.version||'—'}</td><td style="font-size:11px;color:#6b7280">${ag.priorContractRef||'—'}</td><td style="font-size:11.5px">${(ag.firstParties||[]).join(', ')||'—'}</td><td style="font-size:11.5px">${(ag.secondParties||[]).join(', ')||'—'}</td><td style="font-size:11.5px">${ag.startDate||'—'}</td><td style="font-size:11.5px">${ag.endDateIndefinite?'Indefinite':ag.endDate||'—'}</td><td style="font-size:11.5px">${ag.contactPerson||'—'}</td><td>${ag.lastEditedBy?`<span style="background:#fef9c3;color:#713f12;padding:2px 6px;border-radius:4px;font-size:10.5px">✏️ ${ag.lastEditedBy}</span>`:'—'}</td></tr>${slRows}`;
+  }).join(''):`<tr><td colspan="11" style="text-align:center;padding:40px;color:#6b7280">No agreements in this category.</td></tr>`;
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${title} · IC Tracker</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',sans-serif;background:#f4f5f7;color:#111928;font-size:13px;padding:24px}h1{font-size:17px;font-weight:700;margin-bottom:4px}.sub{font-size:12.5px;color:#6b7280;margin-bottom:18px}.tbl-wrap{background:#fff;border:1px solid #dde1e9;border-radius:10px;overflow:auto;box-shadow:0 1px 3px rgba(0,0,0,.07)}table{width:100%;border-collapse:collapse;min-width:900px}thead th{background:#f8f9fb;padding:9px 10px;text-align:left;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#374151;border-bottom:2px solid #dde1e9;white-space:nowrap;position:sticky;top:0}tbody tr{border-bottom:1px solid #f0f2f6}tbody tr:hover td{background:#f8faff!important}td{padding:7px 10px;vertical-align:middle}@media print{.no-print{display:none}}</style></head><body><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><div><h1>📋 ${title}</h1><div class="sub">IC Agreement Tracker · Harman Group &nbsp;|&nbsp; Generated: ${new Date().toLocaleString()}</div></div><button class="no-print" onclick="window.print()" style="padding:7px 16px;background:#1a56db;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500">🖨 Print / Save PDF</button></div><div class="tbl-wrap"><table><thead><tr><th>Contract No.</th><th>Status</th><th>Activity</th><th>Version</th><th>Prior Ref.</th><th>First Party</th><th>Second Party</th><th>Start Date</th><th>End Date</th><th>Contact Person</th><th>Last Edited By</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`;
+  const blob=new Blob([html],{type:'text/html'});
+  window.open(URL.createObjectURL(blob),'_blank');
+}
+
+// ════════════════════════════════════════════════════
+// FILTERS
+// ════════════════════════════════════════════════════
+const FILTER_DROPDOWN_MAP={status:'status',version:'version',division:'division',category:'category',subcategory:'subcategory',tpMethod:'tpMethod',contactPerson:'contacts'};
+const COL_IDX={contractNum:1,status:2,activityStatus:3,execDate:4,version:5,priorContractRef:6,firstParties:7,countriesFirst:8,secondParties:9,countriesSecond:10,division:11,category:12,subcategory:13,tpMethod:14,tpMarkup:15,startDate:16,endDate:17,contractFolder:18,contactPerson:19,lastEditedBy:20};
+
+function populateFilterDropdowns(){
+  Object.entries(FILTER_DROPDOWN_MAP).forEach(([col,mKey])=>{
+    const sel=document.querySelector(`#filter-row [data-col="${col}"]`);if(!sel||sel.tagName!=='SELECT')return;
+    const cur=sel.value;const vals=new Set(M[mKey]?.items||[]);agreements.forEach(ag=>{const v=ag[col];if(v)vals.add(v);});
+    sel.innerHTML=`<option value="">All</option>`+[...vals].sort().map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');if(cur)sel.value=cur;
+  });
+  const leb=document.querySelector('#filter-row [data-col="lastEditedBy"]');
+  if(leb){const cur=leb.value;const vals=new Set();agreements.forEach(a=>{if(a.lastEditedBy)vals.add(a.lastEditedBy);});leb.innerHTML=`<option value="">All</option>`+[...vals].sort().map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');if(cur)leb.value=cur;}
+}
+
+function applyFilters(){
+  const gq=document.getElementById('global-search').value.toLowerCase();
+  const filters={};
+  document.querySelectorAll('#filter-row [data-col]').forEach(el=>{const col=el.getAttribute('data-col'),val=el.value.toLowerCase().trim();if(val)filters[col]=val;});
+  const showAll=document.getElementById('show-all-toggle').checked;
+  const hasFilters=gq||Object.keys(filters).length>0;
+  document.getElementById('clear-filters-btn').style.display=hasFilters?'':'none';
+  document.querySelectorAll('#filter-row [data-col]').forEach(el=>el.classList.toggle('filter-active',!!el.value));
+  document.getElementById('active-only-note').style.display=showAll?'none':'';
+  document.querySelectorAll('#tbl-body tr.main-row').forEach(mainRow=>{
+    const agId=mainRow.getAttribute('data-agid');
+    const ag=agreements.find(a=>String(a.id)===agId);
+    const subRows=document.querySelectorAll(`#tbl-body tr.sub-row[data-agid="${agId}"]`);
+    let activeOk=true;if(!showAll&&ag){activeOk=isActiveAg(ag);}
+    let gMatch=true;if(gq){const allText=(mainRow.textContent+[...subRows].map(r=>r.textContent).join('')).toLowerCase();gMatch=allText.includes(gq);}
+    let colMatch=true;
+    Object.entries(filters).forEach(([col,fval])=>{
+      const idx=COL_IDX[col];if(idx===undefined)return;
+      if(idx>=11&&idx<=15){let slM=false;subRows.forEach(sr=>{const sc=sr.cells[idx];if(sc&&(sc.getAttribute('data-val')||sc.textContent||'').toLowerCase().includes(fval))slM=true;});if(!slM)colMatch=false;}
+      else{const cell=mainRow.cells[idx];if(cell&&!(cell.getAttribute('data-val')||cell.textContent||'').toLowerCase().includes(fval))colMatch=false;}
+    });
+    const vis=activeOk&&gMatch&&colMatch;
+    mainRow.classList.toggle('hidden-by-filter',!vis);
+    subRows.forEach(sr=>sr.classList.toggle('hidden-by-filter',!vis));
+  });
+  const vis=document.querySelectorAll('#tbl-body tr.main-row:not(.hidden-by-filter)').length;
+  const tot=agreements.length;
+  document.getElementById('row-count').textContent=vis===tot?`${tot} agreement${tot!==1?'s':''}`:`${vis} of ${tot} shown`;
+}
+
+function clearAllFilters(){document.getElementById('global-search').value='';document.querySelectorAll('#filter-row [data-col]').forEach(el=>{el.value='';el.classList.remove('filter-active');});document.getElementById('clear-filters-btn').style.display='none';applyFilters();}
+
+// ════════════════════════════════════════════════════
+// POPOVER
+// ════════════════════════════════════════════════════
+function filterPop(q){renderPopList(popAllItems,q.toLowerCase());}
+function renderPopList(items,q){const list=document.getElementById('pop-list');const filt=q?items.filter(i=>i.toLowerCase().includes(q)):items;list.innerHTML=filt.map(item=>{const sel=popSelected.includes(item);const sv=item.replace(/\\/g,'\\\\').replace(/'/g,"\\'");return`<div class="pop-item${sel?' sel':''}" onclick="togglePop('${sv}')"><span class="pop-check">${sel?'✓':''}</span><span>${esc(item)}</span></div>`;}).join('');}
+function togglePop(val){const idx=popSelected.indexOf(val);if(idx>-1)popSelected.splice(idx,1);else popSelected.push(val);if(popTarget){formData[popTarget.field]=[...popSelected];renderFormTags();}filterPop(document.getElementById('pop-search-input')?.value||'');}
+function closePopover(){document.getElementById('popover').style.display='none';document.getElementById('pop-overlay').style.display='none';popTarget=null;}
+
+// ════════════════════════════════════════════════════
+// MASTER PAGE
+// ════════════════════════════════════════════════════
+function renderMaster(){
+  const grid=document.getElementById('master-grid');grid.innerHTML='';
+  Object.entries(M).forEach(([key,meta])=>{
+    const card=document.createElement('div');card.className='mcard';
+    card.innerHTML=`<div class="mcard-hdr"><div class="mcard-title">${meta.icon} ${meta.label}</div><span class="mcard-badge">${meta.items.length}</span></div><ul class="mcard-list">${meta.items.map((item,i)=>`<li><span title="${esc(item)}">${esc(item)}</span><button class="del-btn" onclick="mRemove('${key}',${i})">✕</button></li>`).join('')}</ul><div class="mcard-add"><input type="text" id="mi-${key}" placeholder="Add new option…" onkeydown="if(event.key==='Enter')mAdd('${key}')"><button class="btn btn-success btn-sm" onclick="mAdd('${key}')">Add</button></div>`;
+    grid.appendChild(card);
+  });
+}
+async function mAdd(key){
+  const inp=document.getElementById(`mi-${key}`);const val=inp.value.trim();if(!val)return;
+  if(M[key].items.includes(val)){toast('Already exists','err');return;}
+  M[key].items.push(val);inp.value='';renderMaster();populateFilterDropdowns();
+  try{await saveMasterToSharePoint();toast(`Added to ${M[key].label} ✓`,'ok');}catch(e){toast('Saved locally but SharePoint sync failed','err');}
+}
+async function mRemove(key,idx){
+  M[key].items.splice(idx,1);renderMaster();populateFilterDropdowns();
+  try{await saveMasterToSharePoint();toast('Removed ✓','ok');}catch(e){toast('Removed locally but SharePoint sync failed','err');}
+}
+
+// ════════════════════════════════════════════════════
+// BULK UPLOAD
+// ════════════════════════════════════════════════════
+function openUploadModal(){uploadBuffer=[];document.getElementById('upload-status').style.display='none';document.getElementById('do-upload-btn').disabled=true;document.getElementById('upload-file-input').value='';document.getElementById('upload-mode-row').style.display='none';const r=document.querySelector('input[name="upload-mode"][value="replace"]');if(r)r.checked=true;document.getElementById('upload-modal').classList.add('open');}
+
+function downloadTrackerTemplate(){
+  const hdrs=['Contract Ref (for grouping sub-lines only — do not edit)','Status','Sign/Exec Date','Version','Prior Contract Ref','First Party (;-separated)','Country-1st (;-separated)','Second Party (;-separated)','Country-2nd (;-separated)','Division','Category','Subcategory','TP Method','TP Markup %','Start Date','End Date (blank=Indefinite)','Contract Folder','Contact Person'];
+  const note=[['INSTRUCTIONS:'],['1. First sub-line row: fill Contract Ref + ALL columns.'],['2. Additional sub-lines for same agreement: repeat Contract Ref, fill only Division–TP Markup.'],['3. Leave End Date blank for Indefinite.'],[]];
+  const dataRows=[];
+  agreements.forEach(ag=>{ag.subLines.forEach((sl,si)=>{if(si===0){dataRows.push([ag.contractNum,ag.status,ag.execDate,ag.version,ag.priorContractRef||'',ag.firstParties.join(';'),ag.countriesFirst.join(';'),ag.secondParties.join(';'),ag.countriesSecond.join(';'),sl.division,sl.category,sl.subcategory,sl.tpMethod,sl.tpMarkup,ag.startDate,ag.endDateIndefinite?'':ag.endDate,ag.contractFolder,ag.contactPerson]);}else{dataRows.push([ag.contractNum,'','','','','','','','',sl.division,sl.category,sl.subcategory,sl.tpMethod,sl.tpMarkup,'','','','']);}});});
+  if(!dataRows.length){dataRows.push(['IC-2024-0001','Executed','2024-01-15','Original','','Harman Professional Inc.','India','Harman Becker Automotive Systems, Inc.','Germany','Automotive','Service','Engineering Services','Cost Plus','5','2024-01-01','2025-12-31','C:\\Agreements','Abin Abraham']);dataRows.push(['IC-2024-0001','','','','','','','','','Automotive','License','Licensing- Brand','Royalty-% of sales','3','','','','']);}
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([...note,hdrs,...dataRows]);ws['!cols']=[{wch:22},...hdrs.slice(1).map(()=>({wch:28}))];
+  XLSX.utils.book_append_sheet(wb,ws,'IC Tracker');
+  XLSX.writeFile(wb,`IC_Tracker_Template_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('Template downloaded ✓','ok');
+}
+
+function handleUploadFile(inp){if(inp.files[0])parseUploadFile(inp.files[0]);}
+function parseUploadFile(file){
+  const reader=new FileReader();
+  reader.onload=e=>{try{
+    const wb=XLSX.read(e.target.result,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false});
+    const pm=v=>(v||'').split(';').map(s=>s.trim()).filter(Boolean);
+    const str=v=>String(v||'').trim();
+    let dataStart=0,isGrouped=false;
+    for(let i=0;i<Math.min(rows.length,10);i++){const r=rows[i];if(!r)continue;const c0=str(r[0]).toLowerCase();if(c0.startsWith('contract ref')){isGrouped=true;dataStart=i+1;break;}if(c0==='status'){isGrouped=false;dataStart=i+1;break;}}
+    uploadBuffer=[];
+    if(isGrouped){
+      let lastAg=null;
+      for(let i=dataStart;i<rows.length;i++){const r=rows[i];if(!r||r.every(c=>!str(c)))continue;const ref=str(r[0]);const statusVal=str(r[1]);const isCont=ref&&!statusVal&&lastAg&&ref===lastAg._ref;
+        if(isCont){lastAg.subLines.push({division:str(r[9]),category:str(r[10]),subcategory:str(r[11]),tpMethod:str(r[12]),tpMarkup:str(r[13])});}
+        else{const ed=str(r[15]);lastAg={_ref:ref,status:statusVal,execDate:str(r[2]),version:str(r[3]),priorContractRef:str(r[4]),firstParties:pm(r[5]),countriesFirst:pm(r[6]),secondParties:pm(r[7]),countriesSecond:pm(r[8]),startDate:str(r[14]),endDate:ed,endDateIndefinite:!ed,contractFolder:str(r[16]),contactPerson:str(r[17]),saved:true,subLines:[{division:str(r[9]),category:str(r[10]),subcategory:str(r[11]),tpMethod:str(r[12]),tpMarkup:str(r[13])}]};uploadBuffer.push(lastAg);}}
+    }else{for(let i=dataStart;i<rows.length;i++){const r=rows[i];if(!r||r.every(c=>!str(c)))continue;const ed=str(r[14]);uploadBuffer.push({status:str(r[0]),execDate:str(r[1]),version:str(r[2]),priorContractRef:str(r[3]),firstParties:pm(r[4]),countriesFirst:pm(r[5]),secondParties:pm(r[6]),countriesSecond:pm(r[7]),startDate:str(r[13]),endDate:ed,endDateIndefinite:!ed,contractFolder:str(r[15]),contactPerson:str(r[16]),saved:true,subLines:[{division:str(r[8]),category:str(r[9]),subcategory:str(r[10]),tpMethod:str(r[11]),tpMarkup:str(r[12])}]});}}
+    uploadBuffer.forEach(ag=>delete ag._ref);
+    const st=document.getElementById('upload-status');st.style.display='block';
+    const agCount=uploadBuffer.length,slCount=uploadBuffer.reduce((s,a)=>s+a.subLines.length,0);
+    if(!agCount){st.style.color='var(--red)';st.textContent='No data rows found.';document.getElementById('do-upload-btn').disabled=true;document.getElementById('upload-mode-row').style.display='none';}
+    else{st.style.color='var(--green)';st.textContent=`✅ ${agCount} agreement(s) · ${slCount} sub-line(s) ready from "${file.name}"`;document.getElementById('do-upload-btn').disabled=false;document.getElementById('upload-mode-row').style.display='flex';}
+  }catch(err){toast('Error: '+err.message,'err');}};reader.readAsArrayBuffer(file);
+}
+
+async function doUpload(){
+  if(!uploadBuffer.length)return;
+  const btn=document.getElementById('do-upload-btn');btn.disabled=true;btn.textContent='Uploading to SharePoint…';
+  const mode=document.querySelector('input[name="upload-mode"]:checked')?.value||'replace';
+  try{
+    if(mode==='replace'){
+      // Delete all existing
+      setSyncStatus('syncing','Deleting existing…');
+      for(const ag of agreements){if(ag.spId)await spDelete(SP_AG_LIST,ag.spId);}
+      agreements=[];document.getElementById('tbl-body').innerHTML='';rowCtr=0;checkEmpty();
+    }
+    document.getElementById('empty-row')?.remove();
+    let count=0;
+    for(const data of uploadBuffer){
+      rowCtr++;const y=new Date().getFullYear();
+      data.contractNum=`IC-${y}-${String(rowCtr).padStart(4,'0')}`;
+      data.lastEditedBy=currentUser;
+      const ag={id:null,spId:null,saved:true,...data};
+      setSyncStatus('syncing',`Saving ${++count} of ${uploadBuffer.length}…`);
+      await saveAgToSP(ag);
+      agreements.push(ag);renderAg(ag);
+    }
+    updateStats();populateFilterDropdowns();applyFilters();
+    closeModal('upload-modal');
+    toast(`${uploadBuffer.length} agreement(s) imported to SharePoint ✓`,'ok');
+    setSyncStatus('ok',`Connected · ${agreements.length} agreements`);
+  }catch(e){toast('Import failed: '+e.message,'err');setSyncStatus('error','Import failed');}
+  finally{btn.disabled=false;btn.textContent='Import to SharePoint';uploadBuffer=[];}
+}
+
+// ════════════════════════════════════════════════════
+// EXPORT XLSX
+// ════════════════════════════════════════════════════
+function exportAll(){
+  if(!agreements.length&&!confirm('No agreements yet. Continue?'))return;
+  try{
+    const d=new Date().toISOString().slice(0,10);
+    const hdrs=['Contract No.','Status','Activity Status','Sign/Exec Date','Version','Prior Contract Ref','First Parties','Country–1st','Second Parties','Country–2nd','Line #','Division','Category','Subcategory','TP Method','TP Markup %','Start Date','End Date','Contract Folder','Contact Person','Last Edited By'];
+    const rows=[hdrs];
+    agreements.forEach(ag=>{const act=activityStatus(ag);ag.subLines.forEach((sl,si)=>{rows.push([ag.contractNum,ag.status,act,ag.execDate,ag.version,ag.priorContractRef||'',(ag.firstParties||[]).join('; '),(ag.countriesFirst||[]).join('; '),(ag.secondParties||[]).join('; '),(ag.countriesSecond||[]).join('; '),`Line ${si+1}`,sl.division,sl.category,sl.subcategory,sl.tpMethod,sl.tpMarkup,ag.startDate,ag.endDateIndefinite?'Indefinite':ag.endDate,ag.contractFolder,ag.contactPerson,ag.lastEditedBy]);});});
+    const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=hdrs.map(()=>({wch:22}));XLSX.utils.book_append_sheet(wb,ws,'IC Tracker');
+    XLSX.writeFile(wb,`IC_Tracker_${d}.xlsx`);
+    toast('Exported ✓','ok');
+  }catch(e){toast('Export failed: '+e.message,'err');}
+}
+
+// ════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════
+function opts(arr,sel=''){const selL=(sel||'').toLowerCase();return`<option value=""></option>`+arr.map(v=>`<option value="${esc(v)}"${v.toLowerCase()===selL?' selected':''}>${esc(v)}</option>`).join('');}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function checkEmpty(){if(!agreements.length){const tr=document.createElement('tr');tr.id='empty-row';tr.innerHTML=`<td colspan="22"><div class="empty-state"><div class="empty-icon">📂</div><h3>No agreements yet</h3><p>Click "+ Add Agreement" to get started.</p></div></td>`;document.getElementById('tbl-body').appendChild(tr);}}
+function renumber(){let n=0;document.querySelectorAll('#tbl-body tr.main-row').forEach(tr=>{n++;tr.cells[0].textContent=n;});}
+function scrollTbl(dx){document.getElementById('tbl-scroll').scrollBy({left:dx,behavior:'smooth'});}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+let _tt;function toast(msg,type='ok'){const el=document.getElementById('toast');document.getElementById('toast-msg').textContent=msg;el.className=`toast ${type} show`;clearTimeout(_tt);_tt=setTimeout(()=>el.className='toast',3200);}
+
+// ════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async ()=>{
+  const loadingEl = document.getElementById('sp-loading');
+  const loadingMsg = document.getElementById('sp-loading-msg');
+
+  // Drag-drop for upload zone
+  const uz=document.getElementById('upload-zone');
+  if(uz){uz.addEventListener('dragover',e=>{e.preventDefault();uz.classList.add('drag');});uz.addEventListener('dragleave',()=>uz.classList.remove('drag'));uz.addEventListener('drop',e=>{e.preventDefault();uz.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)parseUploadFile(f);});}
+
+  try{
+    // Get current user
+    loadingMsg.textContent = 'Getting user information…';
+    currentUser = await getCurrentUser();
+    document.getElementById('current-user').textContent = `👤 ${currentUser}`;
+
+    // Get digest for write operations
+    loadingMsg.textContent = 'Authenticating…';
+    await getDigest();
+
+    // Load data from SharePoint
+    loadingMsg.textContent = 'Loading agreements from SharePoint…';
+    await loadFromSharePoint();
+
+    // Hide loading overlay
+    loadingEl.classList.add('hidden');
+
+  }catch(e){
+    console.error('Init error',e);
+    loadingMsg.innerHTML = '';
+    loadingEl.querySelector('.sp-spinner').style.display='none';
+    const errBox = document.createElement('div');
+    errBox.className = 'sp-error-box';
+    errBox.innerHTML = `<h3>⚠️ Cannot connect to SharePoint</h3><p>Make sure you are logged into Microsoft 365 and have access to the SharePoint site.<br><br>Error: ${e.message}<br><br><button onclick="location.reload()" style="margin-top:12px;padding:8px 16px;background:#1a56db;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px">Try Again</button></p>`;
+    loadingEl.appendChild(errBox);
+  }
+});
+</script>
+</body>
+</html>
